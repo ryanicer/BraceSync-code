@@ -38,11 +38,23 @@
     </view>
 
     <view class="content">
+      <!-- 合规（2026-12 平台整改）：getPhoneNumber 属隐私接口。
+           未勾选协议并通过 wx.requirePrivacyAuthorize 前不渲染授权按钮，先授权再取号。 -->
       <button
+        v-if="privacyReady && agreed"
         :class="['btn-phone', { 'btn-phone-retry': isRetry }]"
         open-type="getPhoneNumber"
         @getphonenumber="onGetPhoneNumber"
         :disabled="binding"
+      >
+        <text v-if="!binding">{{ isRetry ? '重试绑定' : '授权手机号并登录' }}</text>
+        <text v-else>绑定中...</text>
+      </button>
+      <button
+        v-else
+        :class="['btn-phone', { 'btn-phone-retry': isRetry }]"
+        :disabled="binding"
+        @click="preparePhoneAuth"
       >
         <text v-if="!binding">{{ isRetry ? '重试绑定' : '手机号快捷登录' }}</text>
         <text v-else>绑定中...</text>
@@ -55,7 +67,9 @@
           <text v-if="agreed" class="check-mark">✓</text>
         </view>
         <text class="agree-text">已阅读并同意</text>
-        <text class="agree-link" @click="openPrivacy">《用户协议与隐私政策》</text>
+        <text class="agree-link" @click="goAgreement">《用户协议》</text>
+        <text class="agree-text">与</text>
+        <text class="agree-link" @click="goPrivacy">《隐私政策》</text>
       </view>
     </view>
   </view>
@@ -67,9 +81,12 @@ import { userErrorCopy } from '@bracesync/shared-utils'
 import { useAuthStore } from '../../stores/auth'
 import { bindPhone, type BindPhoneData, type BindPhoneFailData } from '../../api/patient'
 import { resolveBindPhoneResult } from '../../utils/auth-state'
+import { ensurePrivacyAuthorized } from '../../utils/privacy-consent'
 
 const authStore = useAuthStore()
 const agreed = ref(false)
+// 隐私门：wx.requirePrivacyAuthorize 通过后才允许渲染 getPhoneNumber 按钮
+const privacyReady = ref(false)
 const binding = ref(false)
 const phoneToken = ref<string | null>(authStore.getPhoneToken())
 
@@ -83,15 +100,31 @@ function contactStaff() {
   uni.showToast({ title: '请联系门诊工作人员协助建档', icon: 'none' })
 }
 
-function openPrivacy() {
-  // 打开公众平台已配置的《用户隐私保护指引》，无需内置协议正文
-  // #ifdef MP-WEIXIN
-  if (typeof wx !== 'undefined' && typeof wx.openPrivacyContract === 'function') {
-    wx.openPrivacyContract({ fail: () => uni.showToast({ title: '暂无法打开，请稍后重试', icon: 'none' }) })
+function goAgreement() {
+  uni.navigateTo({ url: '/pages/login/agreement' })
+}
+
+function goPrivacy() {
+  uni.navigateTo({ url: '/pages/login/privacy' })
+}
+
+/**
+ * 手机号授权两步走（平台隐私合规）：
+ * 1. 勾选协议 + 通过 wx.requirePrivacyAuthorize 同意《用户隐私保护指引》；
+ * 2. 按钮切换为 open-type=getPhoneNumber，由用户再次点击触发微信手机号授权。
+ * 第 1 步未通过前不渲染 getPhoneNumber 按钮，从源头杜绝未同意即取号。
+ */
+async function preparePhoneAuth() {
+  if (!agreed.value) {
+    uni.showToast({ title: '请先阅读并同意用户协议与隐私政策', icon: 'none' })
     return
   }
-  // #endif
-  uni.showToast({ title: '请在微信中查看协议', icon: 'none' })
+  const granted = await ensurePrivacyAuthorized()
+  if (!granted) {
+    uni.showToast({ title: '需同意隐私保护指引后才能授权手机号', icon: 'none' })
+    return
+  }
+  privacyReady.value = true
 }
 
 async function doBind(phoneCode?: string) {
@@ -166,8 +199,20 @@ async function doBind(phoneCode?: string) {
 }
 
 function onGetPhoneNumber(e: any) {
+  // 防御：未通过隐私门 / 未勾选协议时不应触发任何手机号授权
+  if (!privacyReady.value || !agreed.value) {
+    uni.showToast({ title: '请先同意隐私保护指引与用户协议', icon: 'none' })
+    return
+  }
+  const errMsg: string = e?.detail?.errMsg || ''
+  // 平台隐私检查未通过（如基础库判定指引未同意）→ 退回隐私门，不保留取号入口
+  if (errMsg.includes('privacy')) {
+    privacyReady.value = false
+    uni.showToast({ title: '需同意隐私保护指引后才能授权手机号', icon: 'none' })
+    return
+  }
   // 用户拒绝授权
-  if (e.detail.errMsg !== 'getPhoneNumber:ok') {
+  if (errMsg !== 'getPhoneNumber:ok') {
     uni.showToast({ title: '需要授权手机号才能匹配您的就诊档案哦', icon: 'none' })
     return
   }

@@ -13,6 +13,7 @@
   },
   "mp-weixin": {
     "appid": "wx296778df7c1b1503",
+    "__usePrivacyCheck__": true,
     "setting": { "urlCheck": false },
     "usingComponents": true,
     "permission": {
