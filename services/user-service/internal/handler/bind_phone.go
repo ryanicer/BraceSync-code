@@ -87,7 +87,7 @@ func (h *Handler) bindPhone(c *gin.Context) {
 
 	// 步骤 2：解析手机号 hash（phoneToken 优先，零微信调用）
 	var phoneHash string
-	var pureForLog string // T156：失败日志使用，便于定位是否 pure 带 +86/不可见字符
+	var pureForLog string // T156：失败日志使用；2026-12 合规整改后只允许输出 phone.Mask 脱敏值，禁止明文
 	if req.PhoneToken != "" {
 		claims, err := verifyPhoneToken(h.phoneTokenSecret, req.PhoneToken, currentOpenID, time.Now())
 		if err != nil {
@@ -134,11 +134,11 @@ func (h *Handler) bindPhone(c *gin.Context) {
 		return
 	}
 	if row == nil || row.Status != "active" {
-		// T156：失败分支打 Info 级结构化日志，包含原始 pure（若有）与最终 hash，
-		// 便于将来复发 10602 时直接定位是微信侧返回格式异常 / DB 数据缺失 / 其它原因。
+		// T156：失败分支打 Info 级结构化日志，便于复发 10602 时定位是微信侧返回格式异常 / DB 数据缺失。
+		// 2026-12 平台合规整改：手机号属于敏感个人信息，日志只允许出现 phone.Mask 脱敏值（138****1234）。
 		ctxLogger(c).Info().
 			Str("phone_hash", phoneHash).
-			Str("pure_from_wechat", pureForLog).
+			Str("phone_masked", phone.Mask(pureForLog)).
 			Str("openid", currentOpenID).
 			Msg("bind-phone: patient not found or inactive (10602)")
 		// 无匹配或非 active 同码 10602 防枚举；返回 phoneToken 供重试

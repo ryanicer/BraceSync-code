@@ -24,7 +24,9 @@
           <text v-if="agreed" class="check-mark">✓</text>
         </view>
         <text class="agree-text">已阅读并同意</text>
-        <text class="agree-link" @click="openPrivacy">《用户协议与隐私政策》</text>
+        <text class="agree-link" @click="goAgreement">《用户协议》</text>
+        <text class="agree-text">与</text>
+        <text class="agree-link" @click="goPrivacy">《隐私政策》</text>
       </view>
     </view>
 
@@ -134,15 +136,12 @@ async function wechatLoginInner() {
   }
 }
 
-function openPrivacy() {
-  // 打开公众平台已配置的《用户隐私保护指引》，无需内置协议正文
-  // #ifdef MP-WEIXIN
-  if (typeof wx !== 'undefined' && typeof wx.openPrivacyContract === 'function') {
-    wx.openPrivacyContract({ fail: () => uni.showToast({ title: '暂无法打开，请稍后重试', icon: 'none' }) })
-    return
-  }
-  // #endif
-  uni.showToast({ title: '请在微信中查看协议', icon: 'none' })
+function goAgreement() {
+  uni.navigateTo({ url: '/pages/login/agreement' })
+}
+
+function goPrivacy() {
+  uni.navigateTo({ url: '/pages/login/privacy' })
 }
 
 function guestExperience() {

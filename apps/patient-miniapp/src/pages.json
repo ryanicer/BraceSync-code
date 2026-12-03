@@ -21,6 +21,14 @@
       "style": { "navigationBarTitleText": "绑定冲突", "navigationStyle": "custom" }
     },
     {
+      "path": "pages/login/agreement",
+      "style": { "navigationBarTitleText": "用户协议" }
+    },
+    {
+      "path": "pages/login/privacy",
+      "style": { "navigationBarTitleText": "隐私政策" }
+    },
+    {
       "path": "pages/profile/index",
       "style": { "navigationBarTitleText": "我的" }
     },
