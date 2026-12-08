@@ -160,7 +160,7 @@ const isGuestMode = ref(isGuest())
 
 function exitExperience() {
   exitGuest()
-  uni.reLaunch({ url: '/pages/login/index' })
+  uni.reLaunch({ url: '/pages/home/index' })
 }
 
 const profile = ref<PatientProfile | null>(null)

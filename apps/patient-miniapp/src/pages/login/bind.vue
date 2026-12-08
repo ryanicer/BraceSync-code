@@ -10,32 +10,8 @@
     <view class="bind-icon">
       <text class="icon-phone">📞</text>
     </view>
-    <view class="page-title">绑定您孩子的就诊档案</view>
-    <view class="desc">为了匹配您孩子在门诊的就诊档案，需要您授权微信手机号进行验证。授权后即可查看孩子的矫正进展数据。</view>
-
-    <view class="benefits">
-      <view class="benefit">
-        <view class="benefit-ic"><text>📊</text></view>
-        <view>
-          <view class="benefit-txt">矫正进展数据</view>
-          <view class="benefit-sub">佩戴时长、压力热力图</view>
-        </view>
-      </view>
-      <view class="benefit">
-        <view class="benefit-ic"><text>🔔</text></view>
-        <view>
-          <view class="benefit-txt">随访提醒</view>
-          <view class="benefit-sub">复查、佩戴提醒通知</view>
-        </view>
-      </view>
-      <view class="benefit">
-        <view class="benefit-ic"><text>💬</text></view>
-        <view>
-          <view class="benefit-txt">医生沟通</view>
-          <view class="benefit-sub">在线咨询主治医生</view>
-        </view>
-      </view>
-    </view>
+    <view class="page-title">绑定就诊档案</view>
+    <view class="desc">手机号仅用于创建/绑定患者账号、匹配就诊档案及发送复诊与佩戴提醒。不授权也可返回首页浏览演示内容。</view>
 
     <view class="content">
       <!-- 合规（2026-12 平台整改）：getPhoneNumber 属隐私接口。
@@ -47,7 +23,7 @@
         @getphonenumber="onGetPhoneNumber"
         :disabled="binding"
       >
-        <text v-if="!binding">{{ isRetry ? '重试绑定' : '授权手机号并登录' }}</text>
+        <text v-if="!binding">{{ isRetry ? '重试绑定' : '授权手机号并绑定' }}</text>
         <text v-else>绑定中...</text>
       </button>
       <button
@@ -56,10 +32,13 @@
         :disabled="binding"
         @click="preparePhoneAuth"
       >
-        <text v-if="!binding">{{ isRetry ? '重试绑定' : '手机号快捷登录' }}</text>
+        <text v-if="!binding">{{ isRetry ? '重试绑定' : '授权手机号并绑定' }}</text>
         <text v-else>绑定中...</text>
       </button>
-      <view v-if="phoneToken" class="token-tip">已缓存手机号凭证，7 天内可重试</view>
+      <view class="btn-skip" @click="skipBind">
+        <text>暂不授权，返回浏览</text>
+      </view>
+      <view v-if="phoneToken" class="token-tip">上次绑定未完成，可继续绑定</view>
       <view class="contact-link" @click="contactStaff">遇到问题？联系工作人员 ›</view>
 
       <view class="agreement">
@@ -93,7 +72,11 @@ const phoneToken = ref<string | null>(authStore.getPhoneToken())
 const isRetry = computed(() => !!phoneToken.value)
 
 function goBack() {
-  uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/login/index' }) })
+  uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/home/index' }) })
+}
+
+function skipBind() {
+  uni.reLaunch({ url: '/pages/home/index' })
 }
 
 function contactStaff() {
@@ -211,9 +194,10 @@ function onGetPhoneNumber(e: any) {
     uni.showToast({ title: '需同意隐私保护指引后才能授权手机号', icon: 'none' })
     return
   }
-  // 用户拒绝授权
+  // 用户拒绝授权：不追问、不拦截，直接回首页继续浏览
   if (errMsg !== 'getPhoneNumber:ok') {
-    uni.showToast({ title: '需要授权手机号才能匹配您的就诊档案哦', icon: 'none' })
+    uni.showToast({ title: '已取消授权，可继续浏览', icon: 'none' })
+    setTimeout(() => uni.reLaunch({ url: '/pages/home/index' }), 600)
     return
   }
   // 同意授权：取 phoneCode 调 bind-phone
@@ -231,16 +215,12 @@ function onGetPhoneNumber(e: any) {
 .icon-phone { font-size: 88rpx; }
 .page-title { text-align: center; font-size: 44rpx; font-weight: 600; color: #1e293b; }
 .desc { text-align: center; font-size: 28rpx; color: #64748b; line-height: 1.7; margin: 28rpx 64rpx 0; }
-.benefits { margin: 56rpx 64rpx 0; background: #fff; border: 1rpx solid #e2e8f0; border-radius: 28rpx; padding: 12rpx 36rpx; }
-.benefit { display: flex; align-items: center; gap: 24rpx; padding: 28rpx 0; border-bottom: 1rpx solid #f1f5f9; }
-.benefit:last-child { border-bottom: none; }
-.benefit-ic { width: 56rpx; height: 56rpx; border-radius: 16rpx; background: #eff6ff; display: flex; align-items: center; justify-content: center; color: #2563EB; flex-shrink: 0; font-size: 28rpx; }
-.benefit-txt { font-size: 28rpx; color: #334155; }
-.benefit-sub { font-size: 22rpx; color: #94a3b8; margin-top: 4rpx; }
 .content { padding: 0 64rpx; margin-top: 64rpx; }
 .btn-phone { width: 100%; padding: 28rpx 0; background: #2563EB; color: #fff; border: none; border-radius: 24rpx; font-size: 30rpx; font-weight: 500; }
 .btn-phone::after { border: none; }
 .btn-phone-retry { background: #2563EB; }
+.btn-skip { width: 100%; padding: 26rpx 0; margin-top: 20rpx; background: #fff; border: 1rpx solid #cbd5e1; border-radius: 24rpx; text-align: center; }
+.btn-skip text { color: #334155; font-size: 28rpx; }
 .token-tip { text-align: center; margin-top: 20rpx; font-size: 22rpx; color: #94a3b8; }
 .contact-link { text-align: center; margin-top: 32rpx; font-size: 26rpx; color: #2563EB; }
 .agreement { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 8rpx; margin-top: 40rpx; font-size: 22rpx; line-height: 1.6; }
