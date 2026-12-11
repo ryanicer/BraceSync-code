@@ -61,6 +61,8 @@ const AUTHORED_COPY: { file: string; line: string; why: string }[] = [
   },
   ...[
     { file: 'apps/patient-miniapp/src/pages/login/index.vue', line: `uni.showToast({ title: result.message || '登录失败，请重试', icon: 'none' })` },
+    // T758：wx-login 发起入口自登录页移至「我的」页未绑定态，同款状态机文案随入口迁移
+    { file: 'apps/patient-miniapp/src/pages/profile/index.vue', line: `uni.showToast({ title: result.message || '登录失败，请重试', icon: 'none' })` },
     { file: 'apps/patient-miniapp/src/pages/login/bind.vue', line: `uni.showToast({ title: result.message || '操作已过期，请重新绑定', icon: 'none' })` },
     { file: 'apps/patient-miniapp/src/pages/login/bind.vue', line: `uni.showToast({ title: result.message || '绑定失败，请重试', icon: 'none' })` },
     { file: 'apps/patient-miniapp/src/pages/login/conflict.vue', line: `uni.showToast({ title: result.message || '操作已过期，请重新绑定', icon: 'none' })` },
