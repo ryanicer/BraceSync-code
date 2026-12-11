@@ -15,10 +15,6 @@
         <text>{{ loginLoading ? '正在登录...' : '手机号快捷登录' }}</text>
       </view>
 
-      <view class="btn-guest" @click="guestExperience">
-        <text>游客体验</text>
-      </view>
-
       <view class="agreement">
         <view :class="['checkbox', { 'checkbox-checked': agreed }]" @click="agreed = !agreed">
           <text v-if="agreed" class="check-mark">✓</text>
@@ -43,7 +39,6 @@ import { userErrorCopy } from '@bracesync/shared-utils'
 import { useAuthStore } from '../../stores/auth'
 import { wxLogin, type WxLoginData, type WxLoginNeedBindData } from '../../api/patient'
 import { resolveWxLoginResult } from '../../utils/auth-state'
-import { enterGuest, GUEST_TOKEN, GUEST_PATIENT_ID } from '../../utils/guest'
 
 const authStore = useAuthStore()
 const agreed = ref(false)
@@ -108,7 +103,7 @@ async function wechatLoginInner() {
           return
         }
         authStore.login(data.token, data.patientId)
-        showSuccessToast('登录成功，正在进入首页...', () => {
+        showSuccessToast('登录成功，正在进入监测页...', () => {
           uni.switchTab({ url: '/pages/monitor/index' })
         })
         break
@@ -144,16 +139,6 @@ function goPrivacy() {
   uni.navigateTo({ url: '/pages/login/privacy' })
 }
 
-function guestExperience() {
-  // 写本地游客标记 + 演示登录态；同步 Pinia 内存态，否则 monitor 页 patientId 仍为 null 直接 return
-  enterGuest()
-  authStore.login(GUEST_TOKEN, GUEST_PATIENT_ID)
-  uni.switchTab({
-    url: '/pages/monitor/index',
-    fail: () => uni.reLaunch({ url: '/pages/monitor/index' }),
-  })
-}
-
 function wechatLogin() {
   if (!checkAgreed()) return
   if (loginLoading.value) return
@@ -181,8 +166,6 @@ function wechatLogin() {
 .check-mark { color: #fff; font-size: 20rpx; line-height: 1; }
 .agree-text { color: #64748b; }
 .agree-link { color: #2563EB; }
-.btn-guest { width: 100%; padding: 26rpx 0; margin-top: 24rpx; background: #f1f5f9; border-radius: 24rpx; display: flex; align-items: center; justify-content: center; }
-.btn-guest text { color: #475569; font-size: 28rpx; }
 .toast { position: fixed; top: 160rpx; left: 50%; transform: translateX(-50%); background: #1e293b; color: #fff; padding: 20rpx 36rpx; border-radius: 16rpx; z-index: 999; display: flex; align-items: center; gap: 12rpx; box-shadow: 0 8rpx 32rpx rgba(0,0,0,0.2); }
 .toast-icon { color: #22c55e; font-size: 28rpx; }
 .toast-text { font-size: 26rpx; white-space: nowrap; }

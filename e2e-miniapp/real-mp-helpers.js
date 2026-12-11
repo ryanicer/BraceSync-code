@@ -363,7 +363,7 @@ async function ensurePatientToken(ctx) {
       return { token, patientId: pid, via: 'ui' }
     }
     const route = await pageRoute(mp)
-    if (route === 'pages/login/bind' || route === 'pages/login/bind-success') {
+    if (route === 'pages/login/bind') {
       throw new Error('patient wx-login 返回 NEED_BIND：需一次性人工预置绑定 getPhoneNumber（方案 C 预置），或提供 PATIENT_TOKEN+PATIENT_ID')
     }
   }

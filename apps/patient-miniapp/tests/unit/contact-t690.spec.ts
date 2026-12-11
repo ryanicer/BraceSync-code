@@ -83,12 +83,12 @@ describe('T690 C — 「我的」页入口与设置抽屉撤销（§7A.5 V3.48 �
     expect(PROFILE_PAGE).toContain("url: '/pages/contact/index'")
   })
 
-  it('设置抽屉整组撤销：openSettingsSheet / bindWechat / logout 与三项文案均不得复活', () => {
+  it('设置抽屉整组撤销：openSettingsSheet / bindWechat 与「绑定微信」不得复活（退出登录按 T758 恢复为一级入口，不属抽屉残留）', () => {
     // 恢复点注记（HTML/行注释）允许引用被撤元素句——断言只看可执行代码面
     const code = PROFILE_PAGE.replace(/<!--[\s\S]*?-->/g, '')
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '')
-    for (const gone of ['openSettingsSheet', 'settingsSheetVisible', 'bindWechat', 'logout', '退出登录', '绑定微信']) {
+    for (const gone of ['openSettingsSheet', 'settingsSheetVisible', 'bindWechat', '绑定微信']) {
       expect(code, `profile 代码面不应再含 ${gone}`).not.toContain(gone)
     }
     // 恢复点注记必须留痕（原元素句/恢复点指路）

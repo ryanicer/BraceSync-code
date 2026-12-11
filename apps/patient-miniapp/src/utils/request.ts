@@ -1,8 +1,8 @@
-import { getToken, removeToken } from './token'
+import { getToken, removeToken, removePatientId } from './token'
 import { logger } from './logger'
-import { isGuest } from './guest'
-import { guestResponse } from './guest-data'
-import { attachErrorMeta } from '@bracesync/shared-utils'
+import { SESSION_EXPIRED_COPY } from './auth-state'
+import { useAuthStore } from '../stores/auth'
+import { attachErrorMeta, markUserCopy } from '@bracesync/shared-utils'
 
 // 环境变量通过 vite.config.ts 的 define 静态注入（绕开 uni 插件对 import.meta.env 的破坏）
 declare const __API_BASE_URL__: string
@@ -98,26 +98,28 @@ function emit(payload: Record<string, unknown>): void {
   } catch {/* ignore */}
 }
 
-export async function request<T>(options: RequestOptions): Promise<T> {
-  // 游客体验模式：运行时拦截，读接口返回本地演示数据，写接口一律拒绝。
-  // 不触碰真实后端，不建生产账号。详见 utils/guest.ts。
-  if (isGuest()) {
-    const method = (options.method || 'GET').toUpperCase()
-    if (method !== 'GET') {
-      uni.showToast({ title: '体验模式不可修改数据', icon: 'none' })
-      throw new Error('guest mode: write operation blocked')
-    }
-    const data = guestResponse<T>(options.url)
-    if (data !== undefined) return data
-    // 未覆盖的读接口返回空列表，保持页面空态而非报错
-    return [] as unknown as T
+/**
+ * T758：已登录态鉴权失败（HTTP 401 / 1xxxx 信封码）→ 清本地登录态回匿名浏览，
+ * 不跳登录页。页面各自渲染页内提示（监测页横幅、我的页 toast）。
+ * Pinia 尚未安装的极早期场景退化为直接清持久层，保证匿名语义成立。
+ */
+function expireLoginSession(): void {
+  try {
+    useAuthStore().logout()
+  } catch {
+    removeToken()
+    removePatientId()
   }
+}
 
+export async function request<T>(options: RequestOptions): Promise<T> {
   if (USE_MOCK) {
     throw new Error('Mock mode: use mock data functions directly')
   }
 
   const token = getToken()
+  // 匿名态（无 token）401 只是「未登录」，不是「登录已失效」，不得出正式句面
+  const hadToken = !!token
   const header: Record<string, string> = {
     'Content-Type': 'application/json',
   }
@@ -165,20 +167,15 @@ export async function request<T>(options: RequestOptions): Promise<T> {
         }
         message = message || DEFAULT_ERROR_MESSAGE
 
-        let willNavigate = false
+        let sessionExpired = false
 
         // -------- 3) 先按 HTTP 粗分；非 2xx 一律 reject，杜绝误走成功分支 --------
         if (!httpOk) {
-          // 仅当明确是"鉴权失败"（401 + 鉴权 code）时才允许回登录页，
-          // 其他 4xx/5xx（含 Playwright mock 500）一律只抛错、不导航。
-          if (statusCode === 401 && Number.isFinite(code) && code! >= 10000 && code! < 20000) {
-            willNavigate = true
-            removeToken()
-            try {
-              uni.reLaunch({ url: '/pages/login/index' })
-            } catch {
-              /* ignore navigation error in sandbox */
-            }
+          // T758：已登录态任何 HTTP 401 都视为 token 失效——清本地登录态回匿名浏览，
+          // 只提示不跳转（正式句面由页面层渲染）。匿名态 401 不是「登录已失效」。
+          if (statusCode === 401 && hadToken) {
+            sessionExpired = true
+            expireLoginSession()
           }
           emit({
             event: 'http-error',
@@ -187,16 +184,18 @@ export async function request<T>(options: RequestOptions): Promise<T> {
             statusCode: statusCode ?? null,
             bodyType,
             code: Number.isFinite(code) ? code! : null,
-            willNavigate,
+            sessionExpired,
             error: truncate(message),
             elapsedMs,
           })
           // T465：把信封码与 HTTP 状态挂到错误对象上——展示层靠它出中文，
           // message 仍是技术原文（只进日志面），刻意不改写。
-          reject(attachErrorMeta(new Error(message || DEFAULT_ERROR_MESSAGE), {
+          const err = attachErrorMeta(new Error(message || DEFAULT_ERROR_MESSAGE), {
             code: Number.isFinite(code) ? code : undefined,
             httpStatus: statusCode,
-          }))
+          })
+          if (sessionExpired) markUserCopy(err, SESSION_EXPIRED_COPY)
+          reject(err)
           return
         }
 
@@ -209,21 +208,16 @@ export async function request<T>(options: RequestOptions): Promise<T> {
             statusCode: statusCode ?? null,
             bodyType,
             code: 0,
-            willNavigate: false,
+            sessionExpired: false,
             elapsedMs,
           })
           resolve(data as T)
           return
         }
 
-        if (Number.isFinite(code) && code! >= 10000 && code! < 20000) {
-          willNavigate = true
-          removeToken()
-          try {
-            uni.reLaunch({ url: '/pages/login/index' })
-          } catch {
-            /* ignore */
-          }
+        if (Number.isFinite(code) && code! >= 10000 && code! < 20000 && hadToken) {
+          sessionExpired = true
+          expireLoginSession()
         }
 
         emit({
@@ -233,14 +227,16 @@ export async function request<T>(options: RequestOptions): Promise<T> {
           statusCode: statusCode ?? null,
           bodyType,
           code: Number.isFinite(code) ? code! : null,
-          willNavigate,
+          sessionExpired,
           error: truncate(message),
           elapsedMs,
         })
-        reject(attachErrorMeta(new Error(message || DEFAULT_ERROR_MESSAGE), {
+        const err = attachErrorMeta(new Error(message || DEFAULT_ERROR_MESSAGE), {
           code: Number.isFinite(code) ? code : undefined,
           httpStatus: statusCode,
-        }))
+        })
+        if (sessionExpired) markUserCopy(err, SESSION_EXPIRED_COPY)
+        reject(err)
       },
       fail: (err) => {
         const errMsg = (err && typeof err === 'object' && 'errMsg' in err && typeof (err as { errMsg?: unknown }).errMsg === 'string')
