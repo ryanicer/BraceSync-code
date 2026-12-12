@@ -8,6 +8,12 @@
  * 纯 TS，不依赖 uni.* / DOM / Vue。
  */
 
+/**
+ * T758：已登录态 HTTP 401（token 失效）的页内正式提示句。
+ * 只提示不跳转，渲染层不再回登录页；匿名态/发起阶段（10001/10401）不走此句。
+ */
+export const SESSION_EXPIRED_COPY = '登录已失效，可在「我的」重新登录'
+
 /** wx-login 返回的业务状态 */
 export type WxLoginState = 'SUCCESS' | 'NEED_BIND' | 'FAIL' | 'ERROR'
 
@@ -89,7 +95,8 @@ export function resolveWxLoginResult(code: number): AuthStateResult {
 export function resolveBindPhoneResult(code: number): AuthStateResult {
   switch (code) {
     case 0:
-      return { state: 'BOUND', targetPage: '/pages/monitor/index' }
+      // T758：绑定成功不再经独立成功页，直接回「我的」已绑定态
+      return { state: 'BOUND', targetPage: '/pages/profile/index' }
     case 10602:
       return { state: 'NO_MATCH', targetPage: '/pages/login/no-match' }
     case 10603:

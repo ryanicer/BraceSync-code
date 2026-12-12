@@ -31,7 +31,8 @@ const authStore = useAuthStore()
 const loading = ref(false)
 
 function goBack() {
-  uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/login/index' }) })
+  // T758：失败页回退目标是绑定引导页（登录页已取消）
+  uni.navigateBack({ fail: () => uni.redirectTo({ url: '/pages/login/bind' }) })
 }
 
 function contactStaff() {
@@ -42,8 +43,8 @@ async function retryBind() {
   const bindToken = authStore.bindToken
   const phoneToken = authStore.getPhoneToken()
   if (!bindToken) {
-    uni.showToast({ title: '绑定凭证已失效，请重新登录', icon: 'none' })
-    setTimeout(() => uni.reLaunch({ url: '/pages/login/index' }), 1200)
+    uni.showToast({ title: '绑定凭证已失效，请重新发起绑定', icon: 'none' })
+    setTimeout(() => uni.switchTab({ url: '/pages/profile/index' }), 1200)
     return
   }
   if (!phoneToken) {
@@ -60,9 +61,8 @@ async function retryBind() {
         const data = env.data as BindPhoneData
         if (data?.token && data?.patientId) {
           authStore.login(data.token, data.patientId)
-          uni.redirectTo({
-            url: `/pages/login/bind-success?name=${encodeURIComponent(data.name || '')}&patientId=${encodeURIComponent(data.patientId)}`,
-          })
+          // T758：绑定成功不经独立成功页，直接回「我的」已绑定态
+          uni.switchTab({ url: '/pages/profile/index' })
         }
         break
       }

@@ -11,31 +11,7 @@
       <text class="icon-phone">📞</text>
     </view>
     <view class="page-title">绑定您孩子的就诊档案</view>
-    <view class="desc">为了匹配您孩子在门诊的就诊档案，需要您授权微信手机号进行验证。授权后即可查看孩子的矫正进展数据。</view>
-
-    <view class="benefits">
-      <view class="benefit">
-        <view class="benefit-ic"><text>📊</text></view>
-        <view>
-          <view class="benefit-txt">矫正进展数据</view>
-          <view class="benefit-sub">佩戴时长、压力热力图</view>
-        </view>
-      </view>
-      <view class="benefit">
-        <view class="benefit-ic"><text>🔔</text></view>
-        <view>
-          <view class="benefit-txt">随访提醒</view>
-          <view class="benefit-sub">复查、佩戴提醒通知</view>
-        </view>
-      </view>
-      <view class="benefit">
-        <view class="benefit-ic"><text>💬</text></view>
-        <view>
-          <view class="benefit-txt">医生沟通</view>
-          <view class="benefit-sub">在线咨询主治医生</view>
-        </view>
-      </view>
-    </view>
+    <view class="desc">为了匹配您孩子在门诊的就诊档案，需要您授权微信手机号进行验证。</view>
 
     <view class="content">
       <!-- 合规（2026-12 平台整改）：getPhoneNumber 属隐私接口。
@@ -47,7 +23,7 @@
         @getphonenumber="onGetPhoneNumber"
         :disabled="binding"
       >
-        <text v-if="!binding">{{ isRetry ? '重试绑定' : '授权手机号并登录' }}</text>
+        <text v-if="!binding">{{ isRetry ? '重试绑定' : '微信授权手机号' }}</text>
         <text v-else>绑定中...</text>
       </button>
       <button
@@ -56,7 +32,7 @@
         :disabled="binding"
         @click="preparePhoneAuth"
       >
-        <text v-if="!binding">{{ isRetry ? '重试绑定' : '手机号快捷登录' }}</text>
+        <text v-if="!binding">{{ isRetry ? '重试绑定' : '微信授权手机号' }}</text>
         <text v-else>绑定中...</text>
       </button>
       <view v-if="phoneToken" class="token-tip">已缓存手机号凭证，7 天内可重试</view>
@@ -93,7 +69,8 @@ const phoneToken = ref<string | null>(authStore.getPhoneToken())
 const isRetry = computed(() => !!phoneToken.value)
 
 function goBack() {
-  uni.navigateBack({ fail: () => uni.reLaunch({ url: '/pages/login/index' }) })
+  // T758：登录页取消后，绑定页回退目标是「我的」未绑定态
+  uni.navigateBack({ fail: () => uni.switchTab({ url: '/pages/profile/index' }) })
 }
 
 function contactStaff() {
@@ -134,8 +111,8 @@ async function doBind(phoneCode?: string) {
   }
   const bindToken = authStore.bindToken
   if (!bindToken) {
-    uni.showToast({ title: '绑定凭证已失效，请重新登录', icon: 'none' })
-    setTimeout(() => uni.reLaunch({ url: '/pages/login/index' }), 1200)
+    uni.showToast({ title: '绑定凭证已失效，请重新发起绑定', icon: 'none' })
+    setTimeout(() => uni.switchTab({ url: '/pages/profile/index' }), 1200)
     return
   }
 
@@ -152,9 +129,8 @@ async function doBind(phoneCode?: string) {
         const data = env.data as BindPhoneData
         if (data?.token && data?.patientId) {
           authStore.login(data.token, data.patientId)
-          uni.redirectTo({
-            url: `/pages/login/bind-success?name=${encodeURIComponent(data.name || '')}&patientId=${encodeURIComponent(data.patientId)}`,
-          })
+          // T758：绑定成功不经独立成功页，直接回「我的」已绑定态
+          uni.switchTab({ url: '/pages/profile/index' })
         } else {
           uni.showToast({ title: '绑定失败，请重试', icon: 'none' })
         }
@@ -231,12 +207,6 @@ function onGetPhoneNumber(e: any) {
 .icon-phone { font-size: 88rpx; }
 .page-title { text-align: center; font-size: 44rpx; font-weight: 600; color: #1e293b; }
 .desc { text-align: center; font-size: 28rpx; color: #64748b; line-height: 1.7; margin: 28rpx 64rpx 0; }
-.benefits { margin: 56rpx 64rpx 0; background: #fff; border: 1rpx solid #e2e8f0; border-radius: 28rpx; padding: 12rpx 36rpx; }
-.benefit { display: flex; align-items: center; gap: 24rpx; padding: 28rpx 0; border-bottom: 1rpx solid #f1f5f9; }
-.benefit:last-child { border-bottom: none; }
-.benefit-ic { width: 56rpx; height: 56rpx; border-radius: 16rpx; background: #eff6ff; display: flex; align-items: center; justify-content: center; color: #2563EB; flex-shrink: 0; font-size: 28rpx; }
-.benefit-txt { font-size: 28rpx; color: #334155; }
-.benefit-sub { font-size: 22rpx; color: #94a3b8; margin-top: 4rpx; }
 .content { padding: 0 64rpx; margin-top: 64rpx; }
 .btn-phone { width: 100%; padding: 28rpx 0; background: #2563EB; color: #fff; border: none; border-radius: 24rpx; font-size: 30rpx; font-weight: 500; }
 .btn-phone::after { border: none; }

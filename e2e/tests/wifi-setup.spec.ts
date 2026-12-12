@@ -200,8 +200,10 @@ test('04→05：状态机 0→1→2→3→9 全链路到配网成功', async ({ 
   await expect(body(page).getByText('实时查看孩子的支具佩戴压力数据')).toBeVisible()
 
   // 「查看佩戴数据」→ 监测页
+  // T758：监测页为 pages[0]（冷启动首页），uni H5 对首页的 switchTab 落根路径 `#/`，
+  // 与 `#/pages/monitor/index` 同页；两种形态都算到位
   await body(page).getByText('查看佩戴数据').click()
-  await page.waitForURL('**/pages/monitor/**', { timeout: 10_000 })
+  await page.waitForURL(/pages\/monitor\/index|#\/$/, { timeout: 10_000 })
 })
 
 test('05-success：返回设备管理', async ({ page }) => {

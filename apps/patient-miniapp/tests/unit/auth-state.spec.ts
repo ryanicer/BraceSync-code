@@ -106,10 +106,10 @@ describe('登录绑定状态机 — wx-login（PRD §7A.1.1）', () => {
 })
 
 describe('登录绑定状态机 — bind-phone（PRD §7A.1.1）', () => {
-  it('code=0 → BOUND，绑定成功跳转首页 monitor', () => {
+  it('code=0 → BOUND，绑定成功直接回「我的」已绑定态（T758）', () => {
     const r = resolveBindPhoneResult(0)
     expect(r.state as BindPhoneState).toBe('BOUND')
-    expect(r.targetPage).toBe('/pages/monitor/index')
+    expect(r.targetPage).toBe('/pages/profile/index')
   })
 
   it('code=10602 → NO_MATCH（未匹配档案），跳转 no-match 页', () => {

@@ -2,62 +2,17 @@
   <view class="page">
     <view class="page-header">
       <text class="page-title">实时监测</text>
-      <view class="refresh-btn" :class="{ 'loading': loading }" @click="onRefresh">
+      <view v-if="viewState !== 'anonymous'" class="refresh-btn" :class="{ 'loading': loading }" @click="onRefresh">
         <text>{{ loading ? '刷新中…' : '🔄 刷新' }}</text>
       </view>
     </view>
 
-    <!-- 异常事件入口（T019B：导航至告警详情页）— 暂时隐藏 -->
-
-    <view class="hero">
-      <text class="hero-label">{{ activePoint ? activePoint.pointId + ' · 当前压力值' : '暂无数据' }}</text>
-      <view class="hero-value-wrap">
-        <text class="hero-number">{{ heroValue }}</text>
-        <text class="hero-unit">{{ unit }}</text>
-      </view>
-      <view class="hero-meta">
-        <view v-show="heroRangeHintVisible(unit) && heroRange" class="hero-meta-left">
-          <view class="dot dot-blue"></view>
-          <text class="meta-text">{{ heroRange }}</text>
-        </view>
-        <view class="hero-meta-right">
-          <text class="battery-icon">🔋</text>
-          <text class="meta-bold">{{ battery > 0 ? battery + '%' : '—' }}</text>
-          <view :class="['dot', battery >= 20 ? 'dot-green' : 'dot-red']"></view>
-        </view>
-      </view>
+    <!-- T758：已登录态鉴权失效只做页内提示，不跳登录页 -->
+    <view v-if="viewState === 'expired'" class="auth-banner">
+      <text class="auth-banner-text">{{ SESSION_EXPIRED_COPY }}</text>
     </view>
 
-    <view class="section" style="margin-top: 16rpx;">
-      <view class="section-title-row">
-        <text class="section-title">压力分布热力图</text>
-        <view v-if="calibratedFlag !== null" :class="['calib-badge', calibratedFlag ? 'calib-on' : 'calib-off']">
-          <text>{{ calibratedFlag ? '已校准' : '未校准' }}</text>
-        </view>
-        <!-- T513 双单位：稿面 monitor.html:154 = 标题行右侧二档分段；无帧时仍可见可点（PRD 四.6） -->
-        <view class="segmented unit-seg">
-          <view
-            v-for="u in PRESSURE_UNITS"
-            :key="u"
-            :class="['seg-btn', { 'seg-active': unit === u }]"
-            @click="switchUnit(u)"
-          ><text>{{ u }}</text></view>
-        </view>
-      </view>
-      <view class="card">
-        <PressureHeatmap
-          v-if="sensorPoints.length > 0"
-          :points="sensorPoints"
-          :active-index="activeIndex"
-          :selected-by-user="userTappedPoint"
-          :unit="unit"
-          :kpa-by-point="kpaByPoint"
-          :heatmap-max-kpa="heatmapMaxKpa"
-          @select="onSelectPoint"
-        />
-      </view>
-    </view>
-
+    <!-- 日/周/月分段：T758 稿面口径为三态常显 -->
     <view class="section" style="margin-top: 16rpx;">
       <view class="segmented">
         <view :class="['seg-btn', { 'seg-active': segment === 'day' }]" @click="switchSegment('day')"><text>日</text></view>
@@ -66,19 +21,86 @@
       </view>
     </view>
 
-    <view class="section trend-section">
-      <text class="section-title">{{ trendTitle }}</text>
-      <view class="card curve-card">
-        <PressureCurve :data="trendData" :labels="trendLabels" :max-value="trendMaxValue" :max-value-kpa="trendMaxValueKpa" :unit="unit" :time-range="trendTimeRange" :height="180" />
+    <!-- 匿名态：数据区整块不渲染，仅中性说明句；本页不放绑定按钮 -->
+    <view v-if="viewState === 'anonymous'" class="section empty-section">
+      <view class="empty-card">
+        <text class="empty-text">绑定就诊档案后可查看监测数据</text>
       </view>
     </view>
+
+    <!-- 401 态：错误卡 + 重试；重新登录入口在「我的」 -->
+    <view v-if="viewState === 'expired'" class="section error-section">
+      <view class="error-card">
+        <text class="error-title">登录已失效</text>
+        <text class="error-desc">{{ SESSION_EXPIRED_COPY }}。</text>
+        <view class="error-retry" @click="onRefresh"><text>重试</text></view>
+      </view>
+    </view>
+
+    <template v-if="viewState === 'bound'">
+      <view class="hero">
+        <text class="hero-label">{{ activePoint ? activePoint.pointId + ' · 当前压力值' : '暂无数据' }}</text>
+        <view class="hero-value-wrap">
+          <text class="hero-number">{{ heroValue }}</text>
+          <text class="hero-unit">{{ unit }}</text>
+        </view>
+        <view class="hero-meta">
+          <view v-show="heroRangeHintVisible(unit) && heroRange" class="hero-meta-left">
+            <view class="dot dot-blue"></view>
+            <text class="meta-text">{{ heroRange }}</text>
+          </view>
+          <view class="hero-meta-right">
+            <text class="battery-icon">🔋</text>
+            <text class="meta-bold">{{ battery > 0 ? battery + '%' : '—' }}</text>
+            <view :class="['dot', battery >= 20 ? 'dot-green' : 'dot-red']"></view>
+          </view>
+        </view>
+      </view>
+
+      <view class="section" style="margin-top: 16rpx;">
+        <view class="section-title-row">
+          <text class="section-title">压力分布热力图</text>
+          <view v-if="calibratedFlag !== null" :class="['calib-badge', calibratedFlag ? 'calib-on' : 'calib-off']">
+            <text>{{ calibratedFlag ? '已校准' : '未校准' }}</text>
+          </view>
+          <!-- T513 双单位：稿面 monitor.html:154 = 标题行右侧二档分段；无帧时仍可见可点（PRD 四.6） -->
+          <view class="segmented unit-seg">
+            <view
+              v-for="u in PRESSURE_UNITS"
+              :key="u"
+              :class="['seg-btn', { 'seg-active': unit === u }]"
+              @click="switchUnit(u)"
+            ><text>{{ u }}</text></view>
+          </view>
+        </view>
+        <view class="card">
+          <PressureHeatmap
+            v-if="sensorPoints.length > 0"
+            :points="sensorPoints"
+            :active-index="activeIndex"
+            :selected-by-user="userTappedPoint"
+            :unit="unit"
+            :kpa-by-point="kpaByPoint"
+            :heatmap-max-kpa="heatmapMaxKpa"
+            @select="onSelectPoint"
+          />
+        </view>
+      </view>
+
+      <view class="section trend-section">
+        <text class="section-title">{{ trendTitle }}</text>
+        <view class="card curve-card">
+          <PressureCurve :data="trendData" :labels="trendLabels" :max-value="trendMaxValue" :max-value-kpa="trendMaxValueKpa" :unit="unit" :time-range="trendTimeRange" :height="180" />
+        </view>
+      </view>
+    </template>
   </view>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
-import { logErrorText, userErrorCopy, unitNumberText, heroRangeHintVisible, heroRangeText, kpaObservedMax, PRESSURE_UNITS, type PressureUnit } from '@bracesync/shared-utils'
-import { onPullDownRefresh } from '@dcloudio/uni-app'
+import { ref, computed } from 'vue'
+import { logErrorText, userErrorCopy, userErrorHttpStatus, unitNumberText, heroRangeHintVisible, heroRangeText, kpaObservedMax, PRESSURE_UNITS, type PressureUnit } from '@bracesync/shared-utils'
+import { onPullDownRefresh, onShow } from '@dcloudio/uni-app'
 import PressureHeatmap from '../../components/PressureHeatmap.vue'
 import PressureCurve from '../../components/PressureCurve.vue'
 import type { PressureRecord, SensorPoint } from '@bracesync/shared-types'
@@ -89,6 +111,7 @@ import { formatPressureValue } from '../../utils/format'
 import { trendSectionTitle } from '../../utils/monitor-copy'
 import { cstDateStr, trendInterval, trendWindow, toTrendSeries, type TrendPoint, type TrendSegment } from '../../utils/trend-window'
 import { readStoredUnit, persistUnit } from '../../utils/unit-pref'
+import { SESSION_EXPIRED_COPY } from '../../utils/auth-state'
 import { useAuthStore } from '../../stores/auth'
 
 // 后端 data-service RealtimeSnapshot（返回结构）简化接口描述
@@ -128,6 +151,15 @@ interface HistoryPage {
 }
 
 const authStore = useAuthStore()
+
+/**
+ * T758 三态：
+ * - bound：已登录且取数正常，渲染 hero/热力图/趋势
+ * - anonymous：无有效登录态（冷启动未绑定 / 退出登录后），数据区整块不渲染
+ * - expired：已登录态 token 失效（HTTP 401），页内提示 + 重试，不跳登录页
+ */
+type ViewState = 'bound' | 'anonymous' | 'expired'
+const viewState = ref<ViewState>(authStore.isLoggedIn ? 'bound' : 'anonymous')
 
 const sensorPoints = ref<SensorPoint[]>([])
 const activeIndex = ref(-1)
@@ -243,16 +275,33 @@ async function loadTrend(baseVal: number) {
   }
 }
 
+/** T758：切匿名/失效态时清空全部数据面，禁止残留上一登录态的数据 */
+function resetData() {
+  sensorPoints.value = []
+  activeIndex.value = -1
+  calibratedFlag.value = null
+  battery.value = 0
+  kpaByPoint.value = {}
+  heatmapMaxKpa.value = null
+  pressureRangeLow.value = null
+  pressureRangeHigh.value = null
+  trendData.value = []
+  userTappedPoint.value = false
+}
+
 // 真实加载：data-service GET /patients/:patientId/realtime
 async function loadData() {
   if (loading.value) return
   loading.value = true
   const patientId = authStore.patientId
-  if (!patientId) {
+  if (!authStore.isLoggedIn || !patientId) {
+    // 匿名态不是错误：静默切空态，不发请求、不提示「请先登录」
     loading.value = false
-    uni.showToast({ title: '请先登录', icon: 'none' })
+    viewState.value = 'anonymous'
+    resetData()
     return
   }
+  viewState.value = 'bound'
   try {
     const snap = await request<RealtimeSnapshot>({
       url: `/api/v1/patients/${patientId}/realtime`,
@@ -298,24 +347,33 @@ async function loadData() {
     })
     void loadTrend(base)
   } catch (e: unknown) {
+    const expired = userErrorHttpStatus(e) === 401 || !authStore.isLoggedIn
+    resetData()
+    if (expired) {
+      // T758：token 已由 request 层清除；本页只出页内提示，不跳转、不弹 toast
+      viewState.value = 'expired'
+      return
+    }
     const msg = userErrorCopy(e, { scope: 'patient', fallback: '加载实时数据失败' })
     uni.showToast({ title: msg, icon: 'none' })
-    sensorPoints.value = []
-    trendData.value = []
-    // T513：取不到帧就别留上一帧的换算值（fail-closed，禁止沿用上一帧）
-    kpaByPoint.value = {}
-    heatmapMaxKpa.value = null
-    // T601：取数失败同样清边界（fail-closed，不沿用上一帧配置）
-    pressureRangeLow.value = null
-    pressureRangeHigh.value = null
   } finally {
     loading.value = false
   }
 }
 
-// 手动刷新按钮：直接调 loadData（loading 守卫防并发）
+/** T758：每次显示本页先对齐登录态——退出登录/401 后切匿名空态，绑定成功后恢复取数 */
+async function refresh() {
+  if (!authStore.isLoggedIn || !authStore.patientId) {
+    viewState.value = 'anonymous'
+    resetData()
+    return
+  }
+  await loadData()
+}
+
+// 手动刷新按钮：直接刷新（loading 守卫防并发）
 function onRefresh() {
-  void loadData()
+  void refresh()
 }
 
 function onSelectPoint(index: number) {
@@ -344,14 +402,17 @@ function goAnomaly() {
   uni.switchTab({ url: '/pages/anomaly/index' })
 }
 
-onMounted(() => {
-  void loadData()
+// T758：本页是 tab 页，用 onShow 对齐登录态（冷启动/退出登录/绑定成功回页都靠它）
+onShow(() => {
+  void refresh()
 })
 
 // 下拉刷新（PRD 7A.2）
 onPullDownRefresh(() => {
-  void loadData().finally(() => {
-    uni.showToast({ title: '数据已刷新', icon: 'none', duration: 800 })
+  void refresh().finally(() => {
+    if (viewState.value === 'bound') {
+      uni.showToast({ title: '数据已刷新', icon: 'none', duration: 800 })
+    }
     uni.stopPullDownRefresh()
   })
 })
@@ -398,4 +459,15 @@ onPullDownRefresh(() => {
 .anomaly-entry-arrow { font-size: 36rpx; color: #94a3b8; }
 .curve-card { padding: 24rpx 16rpx; }
 .trend-section { padding-bottom: 40rpx; }
+/* ====== T758 匿名空态 / 401 态（稿面 monitor.html：px×2=rpx）====== */
+.auth-banner { background: #fffbeb; border-bottom: 1rpx solid #fde68a; padding: 20rpx 40rpx; }
+.auth-banner-text { font-size: 24rpx; color: #b45309; line-height: 1.5; }
+.empty-section { padding-bottom: 120rpx; }
+.empty-card { background: #fff; border: 1rpx solid #e2e8f0; border-radius: 24rpx; padding: 64rpx 40rpx; text-align: center; }
+.empty-text { font-size: 26rpx; color: #94a3b8; }
+.error-section { padding-bottom: 120rpx; }
+.error-card { background: #fff; border: 1rpx solid #e2e8f0; border-radius: 24rpx; padding: 48rpx 40rpx; text-align: center; }
+.error-title { display: block; font-size: 30rpx; font-weight: 500; color: #1e293b; }
+.error-desc { display: block; font-size: 24rpx; color: #94a3b8; margin-top: 16rpx; line-height: 1.6; }
+.error-retry { display: inline-flex; align-items: center; justify-content: center; margin-top: 32rpx; height: 72rpx; padding: 0 48rpx; border-radius: 20rpx; border: 1rpx solid #2563EB; color: #2563EB; font-size: 28rpx; }
 </style>

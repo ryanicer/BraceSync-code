@@ -218,14 +218,17 @@ describe('页面接线：二档分段、取数只读快照下发字段', () => {
     expect(page).toMatch(/:heatmap-max-kpa="heatmapMaxKpa"/)
   })
 
-  it('五.3 禁沿用上一帧：取数失败分支把两个派生值清空', () => {
+  it('五.3 禁沿用上一帧：取数失败分支清空两个派生值（T758 起统一走 resetData）', () => {
     // 整函数体来取（页面里有多条 catch，锚在别的 catch 上会读到无关的兜底分支）
     const loadData = page.match(/async function loadData\(\) \{[\s\S]*?\n\}\n/)?.[0]
     expect(loadData, '页面应有 loadData 函数体').toBeTruthy()
     const catchBody = loadData!.match(/catch \(e: unknown\) \{[\s\S]*?\n  \} finally/)?.[0]
     expect(catchBody, 'loadData 应有 catch 分支').toBeTruthy()
-    expect(catchBody).toContain('kpaByPoint.value = {}')
-    expect(catchBody).toContain('heatmapMaxKpa.value = null')
+    expect(catchBody).toContain('resetData()')
+    const resetBody = page.match(/function resetData\(\) \{[\s\S]*?\n\}/)?.[0]
+    expect(resetBody, '页面应有 resetData 清数据面').toBeTruthy()
+    expect(resetBody).toContain('kpaByPoint.value = {}')
+    expect(resetBody).toContain('heatmapMaxKpa.value = null')
   })
 
   it('切档函数体只改显示档 + 写本地记忆（不重新取数、不写服务端）', () => {

@@ -65,8 +65,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { userErrorCopy } from '@bracesync/shared-utils'
+import { ref } from 'vue'
+import { userErrorCopy, userErrorHttpStatus } from '@bracesync/shared-utils'
+import { onShow } from '@dcloudio/uni-app'
 import { useDeviceStore } from '../../stores/device'
 import { useAuthStore } from '../../stores/auth'
 import { request } from '../../utils/request'
@@ -88,14 +89,21 @@ const loading = ref(false)
 // const wifiPassword = ref('')
 // const steps = ['打开手机蓝牙', '选择目标设备', '输入WiFi网络信息', '等待配对完成']
 
-onMounted(() => {
+// T758：tab 页每次显示对齐登录态——退出登录/401 后清掉上一登录态的设备缓存，禁止匿名残留
+onShow(() => {
+  if (!authStore.isLoggedIn || !authStore.patientId) {
+    deviceStore.clearDevice()
+    device.value = null
+    return
+  }
   void refreshDevice()
 })
 
 async function refreshDevice() {
   const patientId = authStore.patientId
-  if (!patientId) {
-    uni.showToast({ title: '请先登录', icon: 'none' })
+  if (!authStore.isLoggedIn || !patientId) {
+    deviceStore.clearDevice()
+    device.value = null
     return
   }
   loading.value = true
@@ -128,6 +136,11 @@ async function refreshDevice() {
       }
     }
   } catch (e: unknown) {
+    if (userErrorHttpStatus(e) === 401 || !authStore.isLoggedIn) {
+      deviceStore.clearDevice()
+      device.value = null
+      return
+    }
     const msg = userErrorCopy(e, { scope: 'patient', fallback: '加载设备信息失败' })
     uni.showToast({ title: msg, icon: 'none' })
   } finally {
