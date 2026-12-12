@@ -4,6 +4,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -86,7 +87,7 @@ func TestInstallDetailOffsetValuesEcho_T248(t *testing.T) {
 	env := newTestEnv(t)
 	id := createInstallForCalib(t, env, "DEV-T248-B", "P-T248-B", "TECH-T248-B")
 
-	want := offsetsWith(map[int]float32{11: 0.9})
+	want := offsetsWith(map[int]float32{11: 900})
 	saveBaselineFor(t, env, id, want, "TECH-T248-B")
 
 	detail := getInstallDetail(t, env, id)
@@ -105,8 +106,8 @@ func TestInstallDetailCalibAbnormal_T248(t *testing.T) {
 		tech    string
 		offsets []float32
 	}{
-		{"正向越界", "DEV-T248-C1", "P-T248-C1", "TECH-T248-C1", offsetsWith(map[int]float32{11: 5.82})},
-		{"负向越界取绝对值", "DEV-T248-C2", "P-T248-C2", "TECH-T248-C2", offsetsWith(map[int]float32{3: -3.5})},
+		{"正向越界", "DEV-T248-C1", "P-T248-C1", "TECH-T248-C1", offsetsWith(map[int]float32{11: 5820})},
+		{"负向越界取绝对值", "DEV-T248-C2", "P-T248-C2", "TECH-T248-C2", offsetsWith(map[int]float32{3: -3500})},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -122,7 +123,7 @@ func TestInstallDetailCalibAbnormal_T248(t *testing.T) {
 func TestInstallCalibThresholdConfigurable_T248(t *testing.T) {
 	env := newTestEnv(t)
 	id := createInstallForCalib(t, env, "DEV-T248-D", "P-T248-D", "TECH-T248-D")
-	abnormal := offsetsWith(map[int]float32{5: 5.82})
+	abnormal := offsetsWith(map[int]float32{5: 5820})
 	saveBaselineFor(t, env, id, abnormal, "TECH-T248-D")
 
 	assert.Equal(t, model.CalibStatusAbnormal, getInstallDetail(t, env, id).CalibStatus)
@@ -137,13 +138,38 @@ func TestInstallCalibThresholdConfigurable_T248(t *testing.T) {
 	assert.Equal(t, model.CalibStatusAbnormal, getInstallDetail(t, env, id).CalibStatus)
 }
 
+// TestInstallCalibThresholdBoundaryMn_T756 存储 mN 与阈值 N 的比较边界（默认 2.8N）：解码后严格大于才越界
+func TestInstallCalibThresholdBoundaryMn_T756(t *testing.T) {
+	t.Setenv("CALIB_OFFSET_ANOMALY_N", "") // 空值=未配置，回落默认 2.8N
+	cases := []struct {
+		name   string
+		offset float32
+		want   string
+	}{
+		{"2799mN 未越界", 2799, model.CalibStatusNormal},
+		{"2800mN 恰在阈值上不越界", 2800, model.CalibStatusNormal},
+		{"2801mN 越界", 2801, model.CalibStatusAbnormal},
+		{"-2800mN 绝对值未越界", -2800, model.CalibStatusNormal},
+		{"-2801mN 绝对值越界", -2801, model.CalibStatusAbnormal},
+	}
+	for i, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			suffix := strconv.Itoa(i)
+			env := newTestEnv(t)
+			id := createInstallForCalib(t, env, "DEV-T248-E"+suffix, "P-T248-E"+suffix, "TECH-T248-E"+suffix)
+			saveBaselineFor(t, env, id, offsetsWith(map[int]float32{7: tc.offset}), "TECH-T248-E"+suffix)
+			assert.Equal(t, tc.want, getInstallDetail(t, env, id).CalibStatus)
+		})
+	}
+}
+
 // TestListInstallRecordsCalibStatus_T248 9.3：列表侧「校准」列三态派生
 func TestListInstallRecordsCalibStatus_T248(t *testing.T) {
 	bID := int64(7)
 	store := &fakeListStore{
 		installs: []repo.InstallListItem{
 			{InstallID: 1, DeviceID: "D1", TechID: "T1", BaselineID: &bID, OffsetValues: offsetsWith(nil)},
-			{InstallID: 2, DeviceID: "D2", TechID: "T1", BaselineID: &bID, OffsetValues: offsetsWith(map[int]float32{9: 3.1})},
+			{InstallID: 2, DeviceID: "D2", TechID: "T1", BaselineID: &bID, OffsetValues: offsetsWith(map[int]float32{9: 3100})},
 			{InstallID: 3, DeviceID: "D3", TechID: "T1"},
 		},
 		installTotal: 3,
