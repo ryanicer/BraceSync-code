@@ -12,6 +12,8 @@ import (
 	"math"
 	"regexp"
 	"time"
+
+	"github.com/bracesync/bracesync/services/units"
 )
 
 // PointCount 校准基线点位数（对齐 baselines.offset_values CHECK 长度=20）
@@ -269,8 +271,9 @@ const (
 	CalibStatusAbnormal     = "abnormal"     // 存在越界点 → 设计稿「校准异常」
 )
 
-// CalibStatus 由基线偏移值派生校准状态。thresholdN <= 0 时不判定越界（阈值未配置 ⇒ 只区分已/未校准，
-// 避免以占位值冒充业务口径）；越界按偏移绝对值比较（偏移可为负）。
+// CalibStatus 由基线偏移值派生校准状态。offsets 为存储空间 mN（T733 方案A），thresholdN 为展示空间 N，
+// 比较前经 units.MnToN 归一（唯一换算真源，不得另写字面量）；thresholdN <= 0 时不判定越界
+// （阈值未配置 ⇒ 只区分已/未校准，避免以占位值冒充业务口径）；越界按偏移绝对值比较（偏移可为负）。
 func CalibStatus(baselineID *int64, offsets []float32, thresholdN float32) string {
 	if baselineID == nil {
 		return CalibStatusUncalibrated
@@ -279,7 +282,7 @@ func CalibStatus(baselineID *int64, offsets []float32, thresholdN float32) strin
 		return CalibStatusNormal
 	}
 	for _, v := range offsets {
-		if float32(math.Abs(float64(v))) > thresholdN {
+		if float32(math.Abs(units.MnToN(float64(v)))) > thresholdN {
 			return CalibStatusAbnormal
 		}
 	}

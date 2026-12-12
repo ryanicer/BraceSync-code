@@ -681,8 +681,9 @@ func (h *Handler) updateInstallMeta(c *gin.Context) {
 	ok(c, nil)
 }
 
-// calibOffsetAnomalyN 校准偏移越界阈值（单位 N）。设计稿 安装记录.html:182 详情区标 >2.8N 为异常点；
-// PRD §7D.12 口径为「可配置占位值、待按 mN/÷1000 量级重定」⇒ 不硬编码，走 CALIB_OFFSET_ANOMALY_N；
+// calibOffsetAnomalyN 校准偏移越界阈值（单位 N）。PRD §7D.12 口径为「可配置占位值、待按 mN/÷1000 量级重定」
+// ⇒ 不硬编码，走 CALIB_OFFSET_ANOMALY_N；存储的 offset_values 为 mN（T733 方案A），N 与 mN 的比较
+// 统一由 model.CalibStatus 经 units 归一，本阈值保持 N 语义；
 // 显式置 0 关闭越界判定（只区分已/未校准）。后台可视化调参入口归 T257 的 12.4。
 func calibOffsetAnomalyN() float32 {
 	if v := os.Getenv("CALIB_OFFSET_ANOMALY_N"); v != "" {
