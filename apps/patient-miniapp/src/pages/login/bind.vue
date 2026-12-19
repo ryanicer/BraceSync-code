@@ -187,9 +187,9 @@ function onGetPhoneNumber(e: any) {
     uni.showToast({ title: '需同意隐私保护指引后才能授权手机号', icon: 'none' })
     return
   }
-  // 用户拒绝授权
+  // 用户拒绝授权：中性口径不追问（微信判据第2题：拒绝后不得频繁询问），不自动再拉起授权、不拦截浏览
   if (errMsg !== 'getPhoneNumber:ok') {
-    uni.showToast({ title: '需要授权手机号才能匹配您的就诊档案哦', icon: 'none' })
+    uni.showToast({ title: '已取消授权，可继续浏览', icon: 'none' })
     return
   }
   // 同意授权：取 phoneCode 调 bind-phone
